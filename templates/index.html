@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="en" data-bs-theme="light">
+  <head>
+    <script>
+      // CRITICAL: Set theme before ANY rendering to prevent flashbang
+      (function () {
+        const THEME_KEY = "theme";
+        const saved = localStorage.getItem(THEME_KEY);
+        const prefersDark =
+          window.matchMedia &&
+          window.matchMedia("(prefers-color-scheme: dark)").matches;
+        const theme = saved || (prefersDark ? "dark" : "light");
+        document.documentElement.setAttribute("data-bs-theme", theme);
+      })();
+    </script>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Diabetes Risk Prediction | EvoBagging Demo</title>
+
+    <!-- Bootstrap CSS & Icons -->
+    <link
+      href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css"
+      rel="stylesheet"
+    />
+    <link
+      rel="stylesheet"
+      href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css"
+    />
+
+    <style>
+      :root {
+        --primary-accent: #0dcaf0; /* Bootstrap info color */
+        --card-radius: 1.2rem;
+      }
+
+      body {
+        background: var(--bs-body-bg);
+        color: var(--bs-body-color);
+        font-family: "Inter", system-ui, -apple-system, "Segoe UI", Roboto,
+          sans-serif;
+        min-height: 100vh;
+      }
+
+      .navbar {
+        backdrop-filter: blur(8px);
+      }
+
+      .card-center {
+        max-width: 950px;
+        margin: 40px auto;
+        border-radius: var(--card-radius);
+        overflow: hidden;
+      }
+
+      .card-body {
+        padding: 2rem;
+      }
+
+      .form-label {
+        font-weight: 500;
+      }
+
+      .form-control {
+        border-radius: 0.5rem;
+      }
+
+      .preset-btn {
+        border-radius: 20px;
+      }
+
+      .badge {
+        font-weight: 500;
+      }
+
+      .alert {
+        border-radius: 1rem;
+      }
+
+      /* Smooth transitions for dark mode */
+      body,
+      .navbar,
+      .card,
+      .alert {
+        transition: background-color 0.4s, color 0.4s;
+      }
+
+      /* Sidebar style (recent predictions) */
+      #history-list {
+        max-height: 240px;
+        overflow-y: auto;
+        scrollbar-width: thin;
+      }
+
+      #history-list .list-group-item {
+        border: none;
+        border-bottom: 1px solid var(--bs-border-color);
+        border-radius: 0;
+      }
+
+      footer {
+        text-align: center;
+        padding: 1.5rem 0;
+        color: var(--bs-secondary-color);
+        font-size: 0.9rem;
+      }
+    </style>
+  </head>
+  <body>
+    <!-- Navbar -->
+    <nav
+      class="navbar navbar-expand-lg bg-body-tertiary border-bottom shadow-sm"
+    >
+      <div class="container">
+        <a
+          class="navbar-brand fw-semibold d-flex align-items-center gap-2"
+          href="#"
+        >
+          <i class="bi bi-heart-pulse text-info"></i> Diabetes Risk Predictor
+        </a>
+        <div class="d-flex align-items-center gap-3">
+          <span class="text-muted small">Powered by EvoBagging</span>
+          <button
+            id="theme-toggle"
+            class="btn btn-outline-secondary btn-sm"
+            type="button"
+            aria-label="Toggle dark mode"
+          >
+            <i id="theme-icon" class="bi bi-moon-stars"></i>
+          </button>
+        </div>
+      </div>
+    </nav>
+
+    <main class="container">
+      <div class="card card-center shadow-lg">
+        <div class="card-body">
+          <div class="d-flex justify-content-between align-items-center mb-4">
+            <div>
+              <h3 class="card-title mb-0">Patient Clinical Data</h3>
+              <small class="text-muted"
+                >Enter parameters to predict diabetes likelihood</small
+              >
+            </div>
+            <span class="badge rounded-pill text-bg-info"
+              >Model: EvoBagging</span
+            >
+          </div>
+
+          <div class="row">
+            <!-- Input Form -->
+            <div class="col-md-7 border-end">
+              <form id="predict-form" method="post">
+                <div class="row g-3">
+                  <div class="col-12">
+                    <div class="fw-semibold text-info">
+                      <i class="bi bi-person-vcard me-1"></i> Demographics
+                    </div>
+                    <hr class="mt-1 mb-2" />
+                  </div>
+
+                  <div class="col-6">
+                    <label class="form-label">Pregnancies</label>
+                    <input
+                      class="form-control"
+                      name="pregnancies"
+                      type="number"
+                      placeholder="e.g., 2"
+                      min="0"
+                      required
+                    />
+                  </div>
+
+                  <div class="col-6">
+                    <label class="form-label">Glucose (mg/dL)</label>
+                    <input
+                      class="form-control"
+                      name="glucose"
+                      type="number"
+                      placeholder="e.g., 120"
+                      min="0"
+                      required
+                    />
+                  </div>
+
+                  <div class="col-12 pt-2">
+                    <div class="fw-semibold text-info">
+                      <i class="bi bi-activity me-1"></i> Vitals and Labs
+                    </div>
+                    <hr class="mt-1 mb-2" />
+                  </div>
+
+                  <div class="col-6">
+                    <label class="form-label">Blood Pressure (mm Hg)</label>
+                    <input
+                      class="form-control"
+                      name="bloodpressure"
+                      type="number"
+                      placeholder="e.g., 70"
+                      required
+                    />
+                  </div>
+
+                  <div class="col-6">
+                    <label class="form-label">Skin Thickness (mm)</label>
+                    <input
+                      class="form-control"
+                      name="skinthickness"
+                      type="number"
+                      placeholder="e.g., 20"
+                      required
+                    />
+                  </div>
+
+                  <div class="col-6">
+                    <label class="form-label">Insulin (µU/mL)</label>
+                    <input
+                      class="form-control"
+                      name="insulin"
+                      type="number"
+                      placeholder="e.g., 80"
+                      required
+                    />
+                  </div>
+
+                  <div class="col-6">
+                    <label class="form-label">BMI (kg/m²)</label>
+                    <input
+                      class="form-control"
+                      name="bmi"
+                      type="number"
+                      step="any"
+                      placeholder="e.g., 27.5"
+                      required
+                    />
+                  </div>
+
+                  <div class="col-6">
+                    <label class="form-label">Diabetes Pedigree Function</label>
+                    <input
+                      class="form-control"
+                      name="dpf"
+                      type="number"
+                      step="any"
+                      placeholder="e.g., 0.45"
+                      required
+                    />
+                  </div>
+
+                  <div class="col-6">
+                    <label class="form-label">Age (years)</label>
+                    <input
+                      class="form-control"
+                      name="age"
+                      type="number"
+                      placeholder="e.g., 38"
+                      required
+                    />
+                  </div>
+                </div>
+
+                <div class="mt-4 d-flex align-items-center">
+                  <button
+                    id="predict-btn"
+                    class="btn btn-info text-white me-3"
+                    type="submit"
+                  >
+                    <i class="bi bi-cpu me-1"></i> Predict
+                    <span
+                      id="btn-spinner"
+                      class="spinner-border spinner-border-sm ms-2"
+                      role="status"
+                      style="display: none"
+                    ></span>
+                  </button>
+
+                  <div class="btn-group">
+                    <button
+                      type="button"
+                      class="btn btn-outline-secondary btn-sm preset-btn"
+                      data-preset="normal"
+                    >
+                      Typical
+                    </button>
+                    <button
+                      type="button"
+                      class="btn btn-outline-secondary btn-sm preset-btn"
+                      data-preset="diabetic"
+                    >
+                      High-risk
+                    </button>
+                    <button
+                      type="button"
+                      class="btn btn-outline-secondary btn-sm preset-btn"
+                      data-preset="low"
+                    >
+                      Low-risk
+                    </button>
+                  </div>
+                </div>
+              </form>
+
+              <!-- Prediction Result -->
+              <div class="mt-4">
+                {% if prediction_text %}
+                <div id="result-card" class="alert alert-primary shadow-sm">
+                  <div
+                    class="d-flex justify-content-between align-items-center"
+                  >
+                    <div>
+                      <strong id="result-text">{{ prediction_text }}</strong
+                      ><br />
+                      <small class="text-muted"
+                        >Model version: {{ model_version }}</small
+                      >
+                    </div>
+                    <span
+                      class="badge {% if risk_label=='High' %}text-bg-danger{% elif risk_label=='Typical' %}text-bg-warning{% else %}text-bg-success{% endif %}"
+                      >{{ risk_label }} risk</span
+                    >
+                  </div>
+                  <div class="progress mt-2" style="height: 20px">
+                    <div
+                      id="prob-bar"
+                      class="progress-bar"
+                      style="width: {{ (prob_percent or 0) }}%"
+                      aria-valuenow="{{ (prob_percent or 0)|round(1) }}"
+                    >
+                      {{ (prob_percent or 0)|round(1) }}% positive
+                    </div>
+                  </div>
+                </div>
+                {% endif %}
+              </div>
+            </div>
+
+            <!-- Sidebar -->
+            <div class="col-md-5">
+              <div
+                class="d-flex justify-content-between align-items-center mb-2"
+              >
+                <h6 class="mb-0">Recent Predictions</h6>
+                <button
+                  id="clear-history"
+                  class="btn btn-outline-danger btn-sm"
+                  type="button"
+                >
+                  Clear
+                </button>
+              </div>
+              <ul id="history-list" class="list-group mb-3"></ul>
+              <div class="text-muted small">
+                <hr />
+                <p>
+                  This web demo uses a trained EvoBagging model for
+                  demonstration only.
+                  <br />No personal data is stored.
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <footer class="border-top mt-5">
+      <div class="container">© 2025 | EvoBagging Diabetes Predictor Demo</div>
+    </footer>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="/static/js/demo.js"></script>
+    <script>
+      // Theme toggle handler (runs after DOM is ready)
+      document.addEventListener("DOMContentLoaded", function () {
+        const THEME_KEY = "theme";
+        const btn = document.getElementById("theme-toggle");
+        const icon = document.getElementById("theme-icon");
+        const root = document.documentElement;
+
+        function updateButton() {
+          const isDark = root.getAttribute("data-bs-theme") === "dark";
+          icon.className = isDark
+            ? "bi bi-brightness-high"
+            : "bi bi-moon-stars";
+          btn.className = isDark
+            ? "btn btn-outline-light btn-sm"
+            : "btn btn-outline-secondary btn-sm";
+        }
+
+        updateButton();
+
+        btn.addEventListener("click", function () {
+          const current = root.getAttribute("data-bs-theme");
+          const next = current === "dark" ? "light" : "dark";
+          root.setAttribute("data-bs-theme", next);
+          localStorage.setItem(THEME_KEY, next);
+          updateButton();
+        });
+      });
+    </script>
+  </body>
+</html>

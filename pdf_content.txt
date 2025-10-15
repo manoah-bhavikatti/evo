@@ -1,0 +1,817 @@
+
+--- PAGE 1 ---
+Evolutionary bagging for ensemble learning
+Giang Ngoa, Rodney Beardb, Rohitash Chandraa,c,d
+aTransitional Artiﬁcial Intelligence Research Group, School of Mathematics and Statistics, University of New South Wales, Sydney, Australia
+bTransitional Artiﬁcial Intelligence Research Group, Sydney, Australia
+cUNSW Data Science Hub, University of New South Wales, Sydney, Australia
+dData Analytics for Resources and Environments, Australian Research Council - Industrial Transformation Training Centre (ARC-ITTC), Australia
+Abstract
+Ensemble learning has gained success in machine learning with major advantages over other learning methods. Bagging is a
+prominent ensemble learning method that creates subgroups of data, known as bags, that are trained by individual machine learning
+methods such as decision trees. Random forest is a prominent example of bagging with additional features in the learning process.
+Evolutionary algorithms have been prominent for optimisation problems and also been used for machine learning. Evolutionary
+algorithms are gradient-free methods that work with a population of candidate solutions that maintain diversity for creating new
+solutions. In conventional bagged ensemble learning, the bags are created once and the content, in terms of the training examples,
+are ﬁxed over the learning process. In our paper, we propose evolutionary bagged ensemble learning, where we utilise evolutionary
+algorithms to evolve the content of the bags in order to iteratively enhance the ensemble by providing diversity in the bags. The
+results show that our evolutionary ensemble bagging method outperforms conventional ensemble methods (bagging and random
+forests) for several benchmark datasets under certain constraints. We ﬁnd that evolutionary bagging can inherently sustain a diverse
+set of bags without reduction in performance accuracy.
+Keywords: Ensemble learning, Bagging, Random forest, Evolutionary algorithms
+1. Introduction
+Motivated by the ”no free lunch” theorem [1], ensemble
+learning methods use di erent methods to aggregate the predic-
+tions of multiple machine learning models. This often leads to
+a signiﬁcantly improved performance when compared to indi-
+vidual models [2]. Bagging and boosting are currently the most
+popular ensemble methods, with random forest and AdaBoost
+being the most prominent implementations, respectively. These
+methods cover a wide range of applications including face
+recognition [3, 4], anomaly detection [5] and medicine [6, 7].
+Bagging [8] is a prominent ensemble method for training in-
+dividual learners on arbitrary sampled subsets of the original
+training dataset. The aggregation of multiple learners leads to
+a lower variance of the model while its bias may remain the
+same given the bias-variance decomposition of error for ma-
+chine learning models. Given multiple models of the same ma-
+chine learning algorithm trained on di erent training data, the
+bias of the machine learning algorithm is the similarity between
+the models’ average prediction and the ground truth, and its
+variance is the di erence between the predictions [9]. Random
+forest [10] is a prominent implementation of bagging that uses
+decision trees and introduces additional features to the sampling
+process. During each split, a random forest will consider only
+a random subset of the features as opposed to bagging, where
+all features are considered. Extra-tree [11] is an extension with
+random splits for decision trees to further reduce the computa-
+tional cost of determining how to split the data. Random forest
+and extra-trees allow for fewer correlated decision trees thanthose learnt by bagging, a desirable property that allows dif-
+ferent features to be represented instead of being dominated by
+strong predictors [12].
+A problem with bagging is that the bias of an individual ma-
+chine learner is mostly the same as the bias of the combined
+model as better performance is the sole result of reduced vari-
+ance [13]. For example, if decision trees are not suitable for a
+particular data, it will likely underﬁt the data and produce high
+bias error. In that case, an ensemble of decision trees will have
+the same bias error as one single decision tree. As a result, if
+the individual learners achieve high bias (model under-ﬁtting),
+those errors are carried over to the aggregated predictions. It
+is clear that one can employ more sophisticated machine learn-
+ing models such as artiﬁcial neural networks, but these do not
+improve over decision trees for problems where both computa-
+tional power and data are limited. A natural direction to solve
+this problem is to optimize for bags that are more representative
+than the bootstrapped bags. Some researchers have attempted
+to select an optimal size for each bag using bootstrapping and
+claimed that using bags with the same size as the whole training
+data is ine cient [14, 13, 15]. However, these work with op-
+timal size of bags without actually considering the data within
+each bag. On the other hand, it has also been argued that we
+need to optimize the data within each bag and focus on the spe-
+ciﬁc problem of imbalanced data with either over or under sam-
+pling for the data labels [16, 17, 18].
+Evolutionary algorithms (EAs) are a family of optimisation
+algorithms motivated by the theory of evolution [19]. EAs fea-
+Preprint submitted to Neurocomputing September 7, 2022arXiv:2208.02400v3  [cs.NE]  6 Sep 2022
+
+--- PAGE 2 ---
+ture a population of individuals (candidate solutions) that coop-
+erate and compete using a measure of error (ﬁtness). Over time
+(evolution), the algorithm selects individuals from the popula-
+tion to create the next generation of individuals with selection,
+crossover and mutation operators [20, 21]. Due to its ﬂexibil-
+ity, EAs are adopted widely for machine learning models for
+various tasks, such as multi-task learning [22, 23], decision tree
+induction [24], image segmentation [25], Bayesian optimisa-
+tion [26], and training deep learning models such as recurrent
+neural networks (neuroevolution) [27]. Since an ensemble of
+individual learners also resemble a population of candidate so-
+lutions, several attempts have been made to apply EAs to en-
+hance ensemble learning methods such as 1.) evolving bagged
+training samples in an class imbalanced scenario [18, 28, 29],
+2.) assigning weights for individual learners [30, 31, 32], 3.)
+maintaining diversity between learners [33, 34], and 4.) feature
+selection [35].
+In the past, attempts have been made to improve bagging,
+where the content of the bags in the ensemble has been a
+major focus of investigation [18, 28, 29]. We note that the
+methods that did not alter the training samples in each bag
+had the advantage of optimizing over a smaller search space
+[30, 31, 33, 34, 35]; e.g. the set of weights for individual learn-
+ers or the subsets of features [30, 31, 32]. However, these meth-
+ods lacked the ability to optimize the set of training samples
+in each bag as these remained the same throughout the evolu-
+tion process. This could be a major disadvantage if an infor-
+mative representation of the data were required, such as when
+over-sampling of the majority class or under-sampling of the
+minority class were needed in an imbalanced scenario. Fur-
+thermore, during model learning from these bags (individual
+learners), it is important to alter the content of the bags so they
+are not similar to each other, which otherwise would lead to
+highly correlated learners. Garc ´ıa and Herrera [28] proposed a
+set of algorithms for under-sampling for classiﬁcation with im-
+balanced datasets using evolutionary algorithms, by maximiz-
+ing accuracy and minimizing the amount of data used. Sun et al.
+[18] applied a similar framework, with a more complicated ﬁt-
+ness function to maintain a balanced ratio between classes and
+a set of diverse bags. Roshan and Asadi [29] enforced these
+properties along with good classiﬁcation performance using a
+multi-objective optimization process. Although promising re-
+sults were achieved, the ensemble featured considerable ran-
+domness, due to the crossover operator which executes on a ran-
+dom predeﬁned probability distribution instead of a directed op-
+timization that prioritises individual learners with higher clas-
+siﬁcation performance. The lack of directed optimization strat-
+egy cannot guarantee a stable learning process especially with
+massive datasets. In addition, these studies [28, 18, 29] are lim-
+ited to under-sampling in imbalanced classiﬁcation problems,
+which is prone to biased selection of the majority class and also
+a potential loss of important data if care is not taken.
+In our paper, we propose an evolutionary bagged ensemble
+learning framework where we utilise evolutionary algorithms
+to shu e and update the data amongst the bags in order to iter-
+atively enhance the diversity of the ensemble. Our method op-
+timizes a simple objective where crossover operator is designedso that we are able to modify the set of training samples in a bag
+given the performance of its corresponding learner. The other
+components of our method inherently maintains diversity be-
+tween bags and attempts to decrease the errors associated with
+bias in each bag. We provide extensive evaluation on both bal-
+anced and imbalanced datasets for classiﬁcation problems. Fi-
+nally, we compare the performance of our method with other
+ensemble methods, such as the canonical bagging and random
+forests.
+The remainder of the paper is organized as follows: Section 2
+reviews bagging and evolutionary algorithms. Section 3 intro-
+duces our framework with a detailed explanation of its compo-
+nents. Section 4 presents results with benchmark datasets and
+Section 5 provides a discussion. Finally, Section 6 provides the
+conclusions.
+2. Background
+Genetic algorithms [36] are prominent evolutionary algo-
+rithms that evolve a population of candidate solutions using
+evolutionary operators. Initially, genetic algorithms used bi-
+nary encoding [36] and later real-coded genetic algorithms were
+developed [37]. Binary encoding su ers from computational
+challenges, accuracy, and search space discontinuities [38].
+Real-coded encoding [39, 40, 41] have shown better perfor-
+mance when compared to binary encoding for selected prob-
+lems [42]. The overall framework of genetic algorithm is simi-
+lar to other evolutionary algorithms such as evolution strategies
+[43], di erential evolution [44], and particle swarm optimisa-
+tion [45]. The major di erences is in the way a new population
+is created using di erent genetic operators. The ﬁtness score
+(error) measures the quality of the solutions and is the key mea-
+sure by which the evolutionary operators select individuals to
+create new solutions [19]. A candidate solution includes a set
+of parameters that needs to be estimated for a problem (model).
+The goal of the optimization process is to search for a candidate
+solution with the highest ﬁtness score.
+The ability to search for the global optimal solution using
+genetic algorithm has led to their wide application in numer-
+ous areas. Some of its popular applications include evolution-
+ary game theory [46], scheduling applications [47], image pro-
+cessing [48], traveling salesmen problem [49], vehicle rout-
+ing problem [50], and many multi-modal optimization tasks
+[51, 52, 53]. In machine learning, the most common use of ge-
+netic algorithms is for hyperparameter tuning; where the search
+space is small, and its applications range from Bayesian optimi-
+sation [26], convolutional neural networks (CNNs) [54], long
+short-term memory (LSTM) networks [55], and fuzzy logic
+classiﬁcation [56].
+3. Methodology
+Our evolutionary bagged ensemble learning method (referred
+to as EvoBagging, hereforth) employs an evolutionary algo-
+rithm to improve bag samples generated from bagging. In bag-
+ging, bootstrapping iteratively samples a dataset with replace-
+ment until a desirable size is reached and is commonly used
+2
+
+--- PAGE 3 ---
+to control the stability of the results in statistical learning [57].
+The content of all bags are initialised at the beginning and re-
+main unchanged. EvoBagging evolves the content of all bags
+by applying the crossover and mutation operators prioritising
+bags (and their corresponding trained individual learners) with
+a higher classiﬁcation performance. We also introduce a gen-
+eration gap with selection to help maintain diversity between
+individual learners and to remove bags with poor performance.
+3.1. EvoBagging Algorithm
+The canonical bagged ensemble learning method (bagging)
+involves generating random subsets of training samples us-
+ing bootstrapping and aggregating the results from individual
+models trained on those subsets. Bagging requires two hyper-
+parameters, i.e. the sample size Sand the number of bags N.
+Initially, bootstrapping is used to generate Nbags where each
+bag contains Straining samples. Each bag can be sampled uni-
+formly from the original training set with replacement. A ma-
+chine learning model can be subsequently trained with the bag’s
+data and such an operation can also be implemented in parallel
+since the bagged models are independent. The ﬁnal prediction
+from bagging is an aggregate of the predictions of all individual
+models, which is based on voting for classiﬁcation and averag-
+ing for regression. In EvoBagging, we employ decision trees as
+the designated machine learning model for the bags, due to its
+training ability that takes low computational requirements when
+compared to other methods, such as artiﬁcial neural networks.
+Therefore, the individuals in the population of EvoBagging are
+bags that contain data instances. At every generation, the algo-
+rithm creates new population of individuals using genetic op-
+erators such as crossover and mutation; hence, the data in the
+bags are changed over time.
+The major goal of evolutionary algorithms is to ﬁnd the best
+solution for an optimization problem. In the case of EvoBag-
+ging (as shown in Figure 1 and Algorithm 1), the general goal
+remains the same, but its purpose is slightly di erent since the
+application is machine learning rather than optimisation. We
+are more interested in the overall performance of the popula-
+tion that is represented by the ﬁtness given by the bags (indi-
+vidual learners), and the population diversity over time (evo-
+lution). During evolution of the population, it is expected that
+the solutions within the population will also improve, and their
+errors will be reduced. Therefore, the ﬁtness function used for
+optimization in the case of EvoBagging is still used, but the
+implicit goal is to improve the performance of the whole en-
+semble and take advantage of diversity of the individuals. In
+other words, the goal of EvoBagging is to gradually improve
+the performance of all the individuals in the population which
+will eventually lead to a better performance of the ensemble.
+. We note that the individuals in the population represent the
+indices of the data in the bag and over time, the indices are
+evolved; hence, this is discrete parameter optimisation for indi-
+vidual learning models that learn from the data in the bags.
+The algorithm begins by generating Nbags as the initial pop-
+ulation P, i.e the number of individuals in Pwill be same as
+number of bags. We focus on improving the data samples by
+creating diversity in each bag, and the number of bags ( N)Algorithm 1 EvoBagging
+Input
+term goal: termination goal of the evolution process
+N: number of bags
+S: maximum bag size
+G: number of generation gap
+M: number of bags for mutation
+MS: mutation size
+Output
+Optimized solution for the problem
+1:C=N G
+2:Generate initial population PofNbags of random size s2
+U(S=2;S)
+3:Fit each bag and evaluate ﬁtness
+4:while term goal not reached do
+5: Start new blank population P0
+6: Add Gnew random bags to P0as generation gap
+7: fori in 1 : C=2do
+8: Choose 2 parent bags from the population
+9: Perform crossover on these two bags
+10: Add 2 new children to P0
+11: Mutate Mrandom bags in P0with mutation size MS
+12: Update P P0
+13: Fit each bag again and evaluate ﬁtness
+will not change with evolution. However, the number of data
+samples (items) in the respective bags are determined heuris-
+tically. Note that we use a binary encoded evolutionary algo-
+rithm where each gene in the chromosome (individual) repre-
+sents whether the data instance is in the bag as shown in Fig
+1. Note that the number of genes in the individual is set to
+the maximum size of the bags which is dependent on the size
+of training data. The evolutionary algorithm at every genera-
+tion generates the bags using bootstrap with replacement and
+then uses evolutionary operators to enhance the quality of the
+bags. In the ﬁrst generation, the bag size is determined arbitrar-
+ilys2U(S=2;S), where Sdetermines the maximum size of
+a bag. The samples in each bag are selected using simple ran-
+dom sampling with replacement from the training set. We then
+train the decision tree model using the data from each bag and
+assign the resulting ﬁtness to the bag. Each new generation be-
+gins with Gnew bags generated randomly using bootstrapping
+to create a generation gap in the population P0. The algorithm
+then proceeds to produce o spring by performing crossover on
+N Gbags selected from the last generation (so that the new
+bags from generation gap are not involved in this selection).
+These new individuals ( P0) then become the current population
+P=P0. We implement the mutation operator on Marbitrary
+selected bags from the updated population P0. The generation
+completes by ﬁtting each bag using the individual learner (deci-
+sion tree) and then assigns the ﬁtness score to all the individuals
+inP0. The algorithm stops if a termination condition is reached
+such as a user-deﬁned ﬁtness threshold, number of iterations, or
+classiﬁcation performance of the ensemble.
+3
+
+--- PAGE 4 ---
+Figure 1: The EvoBagging framework where the bags are initialised with bootstrapping and iteratively optimised with EvoBagging. Note that the population size is
+determined by the number of bags in the ensemble and the population representation (binary encoding) in the ensemble is explicitly shown.
+4
+
+--- PAGE 5 ---
+3.2. Fitness function
+After ﬁtting a bag with a pre-determined machine learning
+model, the ﬁtness of the bag will depend on the bag size ( ) as
+given below:
+f itness (bag)=K+b
+K(1)
+where,is the classiﬁcation performance of the model asso-
+ciated with the bag ( b) in the ensemble, and Kis a user-deﬁned
+hyper-parameter for encouraging larger bags. The prediction
+of each training sample is used later, i.e. during the crossover
+operation. Apart from the classiﬁcation performance, we add
+a simple term to create a bias for the bags with more samples.
+This is because optimizing only the classiﬁcation accuracy met-
+ric will likely lead to small over-ﬁtted bags. The additional bags
+in the ensemble can be seen as a remedy for this issue, but it
+would also require complicated procedures to control the diver-
+sity of the bags.
+3.3. Generation gap
+We introduce new bags in the ensemble at every generation,
+where each bag is generated similar to the initial bags with a
+random size s2Uni f orm (S=2;S). The purpose of the gen-
+eration gap is to replace bags with weaker performance and to
+enforce a diverse population. While the latter is an immediate
+consequence of the generation gap, the former can be seen as a
+result of both generation the gap and crossover. The reason is
+that crossover will probabilistically select the parent bags based
+on their ﬁtness, which means bags with higher ﬁtness are more
+likely to be selected. The remaining bags of the next generation
+are produced by the generation gap which replaces bags with
+lower ﬁtness with new ones.
+3.4. Crossover and mutation
+The goal of the crossover operator is to “diversify” the con-
+tent of the bag so that the model ﬁtted on its data has better
+performance. We simplify the step of selecting Ccrossover par-
+ents by using a rank selection scheme where the o spring with
+the highest ﬁtness are selected for crossover (after the genera-
+tion gap scheme). The number of o spring (new solutions) is
+equal to the number of parents used for crossover. Given Cse-
+lected crossover parents, each pair of new o spring is created
+by recombining two random parents. In particular, the parents
+will be randomly allocated to C=2 pairs where each pair will ex-
+change their training samples. If the prediction for each training
+sample in a bag in the evaluation step is accurate, it will remain
+in that bag. Otherwise, it is transferred to the other parent bag.
+As for mutation, Mbags will be selected randomly from the
+current population P0. Let Bbe one of the selected bag, and Bc
+be the set of all training samples that are not in B. Bag Bwill
+be mutated by replacing selected random samples given by the
+mutation size ( MS) from Bwith the same amount of random
+samples from Bc. This operator aims to maintain the diversity
+of bags in the population without complicated computation.4. Results
+This section evaluates the EvoBagging algorithm on several
+benchmark machine learning datasets. The evaluation focuses
+on classiﬁcation problems for both class balanced and imbal-
+anced datasets.
+4.1. Datasets
+4.1.1. N-bit parity and two-spiral problem
+The n-bit parity problem has been used as a standard prob-
+lem for machine learning algorithm as demonstrated in earlier
+works [58, 59]. The objective of the n-bit parity problem is sim-
+ply to learn a mapping function which determines whether the
+sum of a binary vector is odd or even. We present the 3-bit par-
+ity problem in Table 1, where we show the input binary string
+(A, B, and C) and corresponding odd parity bit.
+Table 1: 3-bit parity dataset
+A B C Odd parity bit
+0 0 0 1
+0 0 1 0
+0 1 0 0
+1 0 0 0
+0 1 1 1
+1 0 1 1
+1 1 0 1
+1 1 1 0
+Similarly, we conduct an experiments using the 6-bit and 8-
+bit parity problems, which have 64 and 256 samples (binary
+strings) respectively. Note that in these problems, we report
+only the training accuracy, since there is no test dataset avail-
+able. The two-spiral problem is considered to be a relatively
+challenging problem for binary classiﬁcation. We generate 194
+samples (with two features, x1 and x2) for this problem and
+provide a visualization of the data in Figure 2.
+Figure 2: Visualization of two-spiral data with tangled partitions. Note that blue
+and red dots represent the two classes for data instances given by 2 features (x1
+and x2).
+5
+
+--- PAGE 6 ---
+4.1.2. Benchmark datasets
+We utilize eight commonly used classiﬁcation datasets from
+the University of California - Irvine (UCI) machine learning
+repository [60]. In addition, we evaluate the performance of
+EvoBagging on three real-world datasets provided by Penn Ma-
+chine Learning Benchmarks [61]. In general, the each of the
+eleven datasets vary in size, number of features, and number of
+classes and details are shown in Table 2.
+Table 2: Dataset information with class distribution (showing the proportion of
+the minority and the majority classes).
+Dataset #Rows #Features #Classes
+Red wine [62] 1599 11 2 (13.57%, 86.43%)
+Abalone [60] 4177 8 4 (6.25%, 45.17%)
+Breast cancer [60] 569 30 2 (37.26%, 62.74%)
+Pima [60] 768 8 2 (36.2%, 63.8%)
+Mnist [60] 1797 64 10 with 10% each
+Car [60] 1728 6 4 (3.76%, 70.02%)
+Tic-tac-toe [60] 958 9 2 (34.66%, 65.34%)
+Ionosphere [60] 351 34 2 (35.9%, 64.1%)
+Churn [61] 5000 20 2 (14.14%, 85.86%)
+Ring [61] 7400 20 2 (49.51%, 50.49%)
+Flare [61] 1066 10 2 (17.02%, 82.98%)
+4.2. Experiment setting
+As noted earlier, we use decision trees for individual learners
+in the EvoBagging ensemble and provide further comparisons
+with mainly tree-based ensemble methods. We consider bag-
+ging, random forests, and extra-trees are the baseline models
+for comparison. The gradient boosting model is also included
+for a comparison of test classiﬁcation performance on bench-
+mark datasets.
+In EvoBagging, the maximum training sample size for a new
+bagSis the same as the size of the training data. To facilitate
+fair comparisons with other ensemble models, the number of
+bags in EvoBagging and all baselines is equal to the optimal
+number of bags for bagging. To ﬁnd the optimal number of
+bags for bagging, we run a search with an interval of 10 and
+select the one with the highest test classiﬁcation metric. As for
+stopping criteria, we terminate the EvoBagging training after a
+certain number of iterations which have been determined from
+trial experiments. We determine other hyper-parameters ( G,M,
+MS, and K) by evaluating accuracy (5-fold cross-validation) on
+the training set as follows:
+G2f10%, 15%, 20%, 25%, 30% gofN
+M2f5%, 6%, 7%, 8%, 9%, 10% gofN
+MS2f5%, 10%gofS
+K2f1000, 2000, 3000, ..., 20000 g
+MSis ﬁxed at 5% due to a better performance on all datasets.
+Further details on the inﬂuence of hyper-parameters are given in
+the ablation study (Section 4.4). The test set accounts for 20%
+of the total original data and is randomised using stratiﬁed splitTable 3: Experimental conﬁgurations
+Dataset N G M K iter
+Red wine 50 20% 10% 5000 25
+Abalone 50 20% 10% 10000 35
+Breast cancer 20 20% 10% 2000 20
+Pima 60 15% 8% 2000 15
+Mnist 60 10% 5% 5000 20
+Car 60 15% 8% 5000 30
+Tic-tac-toe 70 20% 10% 4000 20
+Ionosphere 40 25% 10% 1000 20
+Churn 70 25% 6% 15000 35
+Flare 80 15% 6% 3000 40
+Ring 50 15% 10% 18000 15
+Two-spiral 40 25% 10% 1000 40
+in order to keep the same class distribution between the train set
+and the test set. We apply majority voting for EvoBagging and
+all baselines to aggregate the predictions of individual learn-
+ers. We run 30 independent experiments with di erent random
+initialisation (content of bags) and report the mean and stan-
+dard deviation of the respective metrics. Table 3 presents the
+details about the conﬁguration for the benchmark datasets and
+two-spiral problem.
+The n-bit parity problem is trained multiple times with a
+range of number of bags (from 10 to 100 bags for both prob-
+lems). For simplicity, Gis ﬁxed at 20% of N, and mutation is
+performed on 10% of Nwith mutation size 1. We deﬁne hyper-
+parameter for controlling bag size K=100 for two-spiral, and
+K=500 for 6-bit and 8-bit parity problems, respectively.
+4.3. Preliminary results
+Figures 3a and 3b presents the training accuracy over num-
+ber of bags for EvoBagging and the bagging-based baselines
+(i.e. bagging, random forests, and extra-trees). EvoBagging,
+initially shows better performance when compared to bagging
+and random forest for both 6-bit and 8-bit parity problems. The
+dierence in training accuracy is more substantial with smaller
+number of bags. Moreover, all the methods eventually reach
+100% of training accuracy when more bags are added. This
+indicates that when the number of learners are constrained,
+EvoBagging can provide a considerably better result than other
+bagging-based ensemble methods.
+Table 4 shows classiﬁcation accuracy of EvoBagging and all
+baselines for all benchmark datasets. We observe that EvoBag-
+ging successfully outperforms the baselines in most cases. In
+Figure 4 and 5, we present the receiver operator characteristic
+(ROC) curves of bagging and EvoBagging, which shows com-
+parable classiﬁcation accuracy for both methods. This result
+demonstrates its ability to improve the performance of methods
+related to bagging by building more representative sets of train-
+ing samples. The two-spiral problem is challenging with non-
+linearly separable data, where EvoBagging outperforms both
+bagging and random forests by 11.6% and 18.3% for accuracy,
+respectively.
+Since the major feature of EvoBagging is to simultaneously
+improve the ﬁtness scores of all bags, we record the average
+6
+
+--- PAGE 7 ---
+Table 4: Results for benchmark datasets and the two-spiral problem
+Dataset Model Train Test
+Red wineBagging 99.95 (0.001) 91.56 (0.005)
+Random forest 99.97 (0.001) 92.0 (0.004)
+ExtraTrees 99.99 (0.001) 92.5 (0.003)
+Gradient Boosting 94.37 (0.003) 89.38 (0.005)
+EvoBagging 99.91 (0.001 92.76 (0.013)
+AbaloneBagging 99.96 (0.001) 61.44 (0.004)
+Random forest 99.98 (0.002) 62.34 (0.008)
+ExtraTrees 99.99 (0.001) 60.65 (0.004)
+Gradient Boosting 71.45 (0.002) 62.56 (0.007)
+EvoBagging 91.09 (0.002) 63.97 (0.007)
+BreastBagging 99.89 (0.001) 96.06 (0.008)
+Random forest 99.97 (0.001) 95.72 (0.009)
+cancerExtraTrees 99.99 (0.001) 97.26 (0.008)
+Gradient Boosting 99.56 (0.002) 97.31 (0.010)
+EvoBagging 99.87 (0.002) 97.75 (0.011)
+PimaBagging 99.96 (0.002) 75.22 (0.019)
+Random forest 99.99 (0.001) 74.34 (0.013)
+ExtraTrees 99.99 (0.001) 73.38 (0.013)
+Gradient Boosting 88.76 (0.002) 74.03 (0.012)
+EvoBagging 99.92 (0.001) 77.52 (0.010)
+MnistBagging 99.99 (0.001) 95.13 (0.005)
+Random forest 99.99 (0.001) 97.08 (0.004)
+ExtraTrees 99.99 (0.001) 97.78 (0.006)
+Gradient Boosting 99.99 (0.001) 95.28 (0.008)
+EvoBagging 99.99 (0.001) 96.36 (0.007)
+CarBagging 99.99 (0.001) 97.87 (0.003)
+Random forest 99.99 (0.001) 96.87 (0.009)
+ExtraTrees 99.99 (0.001) 96.82 (0.010)
+Gradient Boosting 97.90 (0.003) 97.40 (0.008)
+EvoBagging 99.99 (0.001) 98.51 (0.006)
+Tic-tac-toeBagging 99.99 (0.001) 99.5 (0.006)
+Random forest 99.99 (0.001) 96.87 (0.009)
+ExtraTrees 99.99 (0.001) 98.96 (0.003)
+Gradient Boosting 97.78 (0.004) 97.92 (0.008)
+EvoBagging 99.98 (0.001) 99.99 (0.001)
+IonosphereBagging 99.98 (0.001) 94.17 (0.013)
+Random forest 99.99 (0.001) 93.54 (0.007)
+ExtraTrees 99.99 (0.001) 94.37 (0.015)
+Gradient Boosting 99.64 (0.002) 95.77 (0.010)
+EvoBagging 99.93 (0.002) 95.77 (0.017)
+ChurnBagging 99.98 (0.002) 95.3 (0.006)
+Random forest 99.99 (0.001) 95.50 (0.012)
+ExtraTrees 99.99 (0.001) 93.20 (0.010)
+Gradient Boosting 96.65 (0.006) 95.00 (0.011)
+EvoBagging 99.99 (0.001) 96.32 (0.015)
+FlareBagging 88.73 (0.007) 80.37 (0.021)
+Random forest 88.73 (0.008) 81.31 (0.019)
+ExtraTrees 88.73 (0.007) 78.97 (0.023)
+Gradient Boosting 86.62 (0.005) 82.24 (0.016)
+EvoBagging 88.58 (0.008) 81.69 (0.025)
+RingBagging 99.99 (0.001) 96.28 (0.003)
+Random forest 99.97 (0.003) 94.05 (0.009)
+ExtraTrees 99.99 (0.001) 96.89 (0.010)
+Gradient Boosting 95.00 (0.003) 94.73 (0.010)
+EvoBagging 99.99 (0.001) 98.20 (0.024)
+Two-spiralBagging 99.92 (0.002) 63.41 (0.035)
+Random forest 99.97 (0.001) 59.82 (0.042)
+ExtraTrees 99.99 (0.001) 64.10 (0.023)
+Gradient Boosting 92.26 (0.007) 64.10 (0.021)
+EvoBagging 99.94 (0.002) 71.79 (0.043)
+(a) 6-bit
+(b) 8-bit
+Figure 3: Classiﬁcation accuracy on the n-bit parity problems with varying
+number of bags
+(a) Class 0
+ (b) Class 1
+Figure 4: ROC curves for the Ionosphere dataset using Bagging and EvoBag-
+ging.
+ﬁtness score in Figure 6, for some datasets instead of recording
+the maximum ﬁtness score for each generation in traditional
+evolutionary algorithms. The bags gradually improve over the
+evolution process, and convergence is guaranteed after a few
+iterations (depending on the dataset).
+4.4. Inﬂuence of hyperparameters
+In this section, we experiment the sensitivity of EvoBagging
+on changes in the hyperparameters including maximum bag
+sizeS, generation gap G, number of mutated bags M, mutation
+sizeMS, and the bag size control K. We run these experiments
+7
+
+--- PAGE 8 ---
+(a) Class 1
+ (b) Class 2
+(c) Class 3
+ (d) Class 4
+Figure 5: ROC curves for the Abalone dataset using Bagging and EvoBagging
+Figure 6: Average ﬁtness score of all bags for each iteration on three datasets.
+Note that the Tic-tax-toe and Ionesphere datasets have lower number of maxi-
+mum iterations (20) when compared to the Two-spiral problem.
+are run on the Pima dataset with its best conﬁguration speciﬁed
+in Section 4.1. Note that in the evaluation of a selected hyperpa-
+rameter, all the other hyperparameters remain ﬁxed during the
+experimental run.
+4.4.1. Maximum bag size S
+Table 5 presents the accuracy of EvoBagging, the average
+size of each bag, and the average depth of each decision tree
+(i.e. each individual learner) in the last iteration for four di er-
+ent ratios of the maximum bag size S(i.e. 25%, 50%, 75%.,
+and 100% of the number of samples in the training data).
+AsSaects the initialisation of new bags in EvoBagging, a
+larger value of Sgenerally leads to a larger average bag size. It
+is observed that Sis proportional to the ﬁnal average bag size
+in the last iteration. The size of each bag, in turn, a ects the
+depth of the individual learner corresponding to that bag, so a
+larger Salso leads to a deeper decision tree. A ratio of 100%
+generally produces the best classiﬁcation result, but the gap is
+minimal compared to a ratio of 75%.Table 5: Comparing the ensemble’s classiﬁcation accuracy, average size of all
+bags in the ﬁnal iteration, and average depth of individual decision trees be-
+tween di erent values of Sfor EvoBagging on Pima dataset
+Ratio Accuracy Average bag size Average tree depth
+25% 73.38 139.4 8.5
+50% 75.97 284.7 11.1
+75% 77.48 407.8 12.0
+100% 77.52 547.1 12.4
+4.4.2. Generation gap G
+Figure 7 shows the average ﬁtness of all bags for each it-
+eration with di erent ratios of generation gap. The optimal
+value for Gproduced by grid-search in this case is 16.67% (for
+N=60). It can be seen that only minor changes happen when
+Gis 13.33% or 20% (i.e. close to the optimal value). When
+Gis 50%, the average ﬁtness ﬂuctuates unpredictably due to
+replacing half of the population in each iteration. When Gis
+3.33%, the average ﬁtness not only is lower but also improves
+quite slowly as a result of insu cient randomness added to the
+optimisation process, which is a main e ect of the generation
+gap scheme.
+Figure 7: The average ﬁtness of all bags for each iteration of EvoBagging on
+Pima dataset with di erent G’s
+4.4.3. Number of mutated bags M
+Figure 8 shows the average ﬁtness of all bags for each iter-
+ation with di erent ratios for M. When the ratio is less than
+10%, the average ﬁtness is mostly the same. However, a high
+ratio for Mlike 20% (i.e. one ﬁfth of the bags are mutated in
+each iteration) leads to a lower average ﬁtness as too much ran-
+domness is added to the population. Generally, the experiments
+have shown that the ratio for Mshould be less than 10% on all
+datasets.
+4.4.4. Mutation size
+Figure 9 shows the average ﬁtness of all bags for each iter-
+ation with di erent ratio for mutation size given by MS. Gen-
+erally, the average ﬁtness evolves steadily when MSis at 5%.
+8
+
+--- PAGE 9 ---
+Figure 8: The average ﬁtness of all bags for each iteration of EvoBagging on
+Pima dataset with di erent M’s
+A larger ratio leads to lower ﬁtness when a large proportion of
+the bag selected for mutation is altered. Note that when MS
+is only 1%, the average ﬁtness is exceptionally higher when
+compared with other ratios. In that case, the bags selected for
+mutation remain mostly the same. However, such a small ratio
+is not favored as it limits the ability to induce diversity through
+randomly created content in the population.
+Figure 9: The average ﬁtness of all bags for each iteration of EvoBagging on
+Pima dataset with di erent MS’s
+4.4.5. Bag size
+The purpose of the bag size given by Kis to give more score
+to larger bags so that the population does not collapse to multi-
+ple small bags that are easy to predict. Table 6 shows the clas-
+siﬁcation accuracy and average bag sizes for di erent values of
+K. We observe that a smaller value of Kleads to larger bags, but
+larger bags do not necessarily correlate to better classiﬁcation
+performance as over-represented training data instances may re-
+sult in overﬁtted individual learners. The choice of Kshouldgenerally be proportionate to the size of the training data.
+Table 6: Classiﬁcation performance and bag sizes vary with di erent values of
+K
+k Accuracy Average bag size
+1000 74.03 550.7
+2000 77.52 536.2
+10000 75.97 531.9
+20000 75.32 531
+4.5. Ablation study
+4.5.1. Evolution
+A crucial objective of using an evolutionary algorithm in
+EvoBagging is to reduce biases of the individual learners while
+maintaining a comparable level of variance. We measure the
+bias in a machine learning model by the di erence between pre-
+diction and the actual labels of the data. The bias can emerge
+from inappropriate learning algorithm and models, while the
+variance can emerge from sensitivity to noisy data by the ma-
+chine learning model [9]. The bias-variance trade-o reﬂects
+on how well the model can generalise when given unseen (test)
+dataset. We consider the decomposition of mean square error
+(MSE) into bias squared and variance.
+In this experiment, we measure bias for the task of binary
+classiﬁcation given by:
+Bias =8>><>>:0;if ˆy=y
+1;other wise.(2)
+In each bag of the ensemble, we obtain the average bias of the
+respective individual learner for all the data samples in the test
+set. Figure 10 shows the average of this measure for all individ-
+ual learners in four di erent datasets. Overall, we observe that
+the bias gradually decreases over 10 generations of evolution.
+This provides important empirical evidence that EvoBagging is
+capable of reducing the bias error of individual learners (bags)
+with evolution.
+Figure 10: The average bias of the individual learner (bag) in a population
+constantly reduces after each iteration on four di erent datasets.
+9
+
+--- PAGE 10 ---
+Table 7 shows the relative reduction of the average bias
+between the ﬁrst and the last iterations on 12 benchmark
+datasets. Abalone, Pima, Flare and the two-spiral problem are
+the datasets with the lowest relative reduction. These are also
+the most di cult learning problem among these datasets con-
+sidering the classiﬁcation performances of all models shown in
+table 4.
+Table 7: The average biases of the ﬁrst and last iterations of 12 benchmark
+datasets
+Dataset Average bias % reduced
+First Last
+Red wine 0.072 0.056 22.0%
+Abalone 0.326 0.318 2.5%
+Breast cancer 0.039 0.031 22.2%
+Pima 0.163 0.148 9.2%
+Mnist 0.091 0.061 32.2%
+Car 0.030 0.020 31.2%
+Tic-tac-toe 0.051 0.035 31.7%
+Ionosphere 0.061 0.041 32.0%
+Churn 0.042 0.033 20.7%
+Flare 0.152 0.147 3.3%
+Ring 0.073 0.063 13.8%
+Two-spiral 0.456 0.446 2.2%
+4.5.2. The bias-variance trade-o 
+It is of signiﬁcant importance for EvoBagging to reduce the
+bias of individual learners (bags). However, it must not be
+achieved by sacriﬁcing variance in order to eventually obtain
+a stable aggregated performance. In this experiment, we evalu-
+ate if EvoBagging can maintain a level of variance comparable
+to bagging by training on di erent training data. The purpose
+of the experiment is to compare the sensitivity of EvoBagging
+and bagging given changes in the training data. To be speciﬁc,
+we run each method 30 times, each time with di erent training
+data (content of bags) while keeping the same test data. The
+whole original dataset Dis split into a training set Dtrainand a
+test set Dtestwith a ratio, 80:20. The test set Dtestremains the
+same for all runs. In each run, a training set Di
+trainis formed
+by bootstrapping Dtrainand has the same size as Dtrain. Table 8
+illustrates the setup of the data for this experiment.
+To measure the sensitivity of EvoBagging and bagging to
+dierent training data, we employ six diversity measures im-
+plemented by Albukhanajer et al. [63]. It should be noted that
+these were originally used as measures for diversity between
+individual learners within an ensemble, which should be as di-
+Table 8: Illustration of data setup for measuring variance of the model
+Instances in the original dataset D 1,2,3,4,5,6,7,8,9,10
+Instances in the test set Dtest 9,10
+Instances in D1
+train 1,2,3,3,4,4,5,6
+Instances in D2
+train 2,2,3,4,5,6,7,8
+... ...
+Instances in D30
+train1,2,2,3,3,5,7,7verse as possible. This means the predictions of the individual
+learners within an ensemble are expected to be di erent from
+each other. However, in this experiment, there are two di er-
+ences. Firstly, the targets of the diversity measures are the en-
+sembles trained by EvoBagging or bagging on di erent training
+data, not the individual learners within one single ensemble.
+Secondly, instead of a more diverse group as expected in the
+original implementation, our goal in this experiment is a less
+diverse group. Such a group of ensembles trained on di erent
+training data will make similar predictions which is equivalent
+to having a lower variance (i.e. a lower sensitivity to changes
+in the training data). In short, a more favourable result in this
+experiment is a less diverse model.
+Table 9 presents the six diversity measures between 30 en-
+sembles, each trained on a di erent training data Di
+train’s, for
+both EvoBagging and bagging. These measures are calculated
+on the predictions of each ensemble for the same Dtest. We ﬁnd
+that EvoBagging exhibits a similar level of variance (diversity)
+in comparison to bagging (and even less varied on Red wine
+dataset). This investigation, along with the one about the ability
+to reduce bias shown in Section 4.5.1, explains why EvoBag-
+ging manages to reach a better performance than the counter-
+parts. It is due to reducing biases for individual learners and
+maintaining low variance for the whole ensemble. While main-
+taining low variance is an obvious result inherited from the ag-
+gregation step of bagging, reducing biases for individual learn-
+ers is only achieved by optimizing a ﬁtness function dedicated
+to this purpose.
+Table 9: Compare diversity measure among ensembles trained on di erent
+training data for both bagging and EvoBagging. In this experiment, being less
+diverse is desirable.
+Dataset Measure Bagging EvoBagging
+Q statistics# 0.798 0.838
+RedDisagreement" 0.195 0.181
+Double fault# 0.112 0.115
+wineKohavi-Wolpert variance " 0.088 0.081
+Entropy" 0.219 0.202
+Generalized diversity " 0.464 0.440
+RingQ statistics# 0.529 537
+Disagreement" 0.501 0.501
+Double fault# 0.207 0.207
+Kohavi-Wolpert variance " 0.226 0.226
+Entropy" 0.759 0.759
+Generalized diversity " 0.547 0.548
+MnistQ statistics# 0.591 0.599
+Disagreement" 0.323 0.327
+Double fault# 0.646 0.641
+Kohavi-Wolpert variance " 0.145 0.147
+Entropy" 0.383 0.388
+Generalized diversity " 0.200 0.203
+CarQ statistics# 0.531 0.448
+Disagreement" 0.386 0.385
+Double fault# 0.217 0.216
+Kohavi-Wolpert variance " 0.174 0.173
+Entropy" 0.513 0.511
+Generalized diversity " 0.471 0.472
+(More diverse if the measure is greater ( ") or lower (#))
+10
